@@ -1,6 +1,6 @@
 {
     "name": "genie/image",
-    "description": "Independent image processing library for PHP",
+    "description": "Immutable, lazy-loaded image processing library for PHP, powered by Imagick, with geometric transformations and ICC color management.",
     "type": "library",
     "license": "MIT",
     "autoload": {
@@ -8,8 +8,20 @@
             "Genie\\Image\\": "src/"
         }
     },
-    "require": {},
+    "autoload-dev": {
+        "psr-4": {
+            "Genie\\Image\\Tests\\": "tests/"
+        }
+    },
+    "require": {
+        "php": ">=8.2",
+        "ext-fileinfo": "*",
+        "ext-imagick": "*"
+    },
     "require-dev": {
         "phpunit/phpunit": "^13.5"
+    },
+    "config": {
+        "sort-packages": true
     }
 }
