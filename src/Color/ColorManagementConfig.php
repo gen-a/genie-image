@@ -12,12 +12,13 @@ use InvalidArgumentException;
 final readonly class ColorManagementConfig
 {
     public function __construct(
-        public ?string $sRgbProfile = null,
-        public ?string $defaultRgbSourceProfile = null,
+        public ?string $sRgbProfileOverride = null,
+        public ?string $defaultUntaggedRgbSourceProfile = null,
     ) {
         foreach ([
-            'sRGB profile' => $sRgbProfile,
-            'Default RGB source profile' => $defaultRgbSourceProfile,
+            'sRGB profile override' => $sRgbProfileOverride,
+            'Default untagged RGB source profile' =>
+                $defaultUntaggedRgbSourceProfile,
         ] as $label => $path) {
             if ($path !== null && trim($path) === '') {
                 throw new InvalidArgumentException(

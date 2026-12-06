@@ -305,8 +305,8 @@ private readonly ImagickSourceProfileResolver $sourceProfileResolver;
      */
     public function convertToProfile(
         string $targetProfile,
-        ?string $sRgbProfile,
-        ?string $defaultRgbSourceProfile,
+        ?string $sRgbProfileOverride,
+        ?string $defaultUntaggedRgbSourceProfile,
         ColorConversionOptions $options
     ): void {
         $this->assertNotDestroyed();
@@ -322,8 +322,8 @@ private readonly ImagickSourceProfileResolver $sourceProfileResolver;
         // Resolve the effective source ICC profile.
         $resolvedSourceProfile = $this->sourceProfileResolver->resolve(
             $source,
-            $sRgbProfile,
-            $defaultRgbSourceProfile,
+            $sRgbProfileOverride,
+            $defaultUntaggedRgbSourceProfile,
             $options
         );
 

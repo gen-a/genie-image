@@ -31,33 +31,33 @@ class Image
      *
      * @internal
      */
-public function __construct(
-    ImageSourceInterface|ImageDriverInterface $input,
-    ?ColorManagementConfig $colorManagementConfig = null
-) {
-    $this->colorManagementConfig =
-        $colorManagementConfig ?? new ColorManagementConfig();
+    public function __construct(
+        ImageSourceInterface|ImageDriverInterface $input,
+        ?ColorManagementConfig $colorManagementConfig = null
+    ) {
+        $this->colorManagementConfig =
+            $colorManagementConfig ?? new ColorManagementConfig();
 
-    if ($input instanceof ImageSourceInterface) {
-        $this->source = $input;
+        if ($input instanceof ImageSourceInterface) {
+            $this->source = $input;
 
-        return;
+            return;
+        }
+
+        $this->driver = $input;
     }
-
-    $this->driver = $input;
-}
 
     /**
      * Creates an image from an existing independent driver.
      *
      * @internal
      */
-public static function fromDriver(
-    ImageDriverInterface $driver,
-    ?ColorManagementConfig $colorManagementConfig = null
-): self {
-    return new self($driver, $colorManagementConfig);
-}
+    public static function fromDriver(
+        ImageDriverInterface $driver,
+        ?ColorManagementConfig $colorManagementConfig = null
+    ): self {
+        return new self($driver, $colorManagementConfig);
+    }
 
     /**
      * Returns the image width in pixels.
@@ -150,27 +150,27 @@ public static function fromDriver(
             $driver->crop($width, $height, $x, $y)
         );
     }
-/**
- * Converts the image to the specified ICC color profile.
- *
- * Returns a new independent image with converted pixel data.
- */
-public function convertToProfile(
-    string $targetProfile,
-    ?ColorConversionOptions $options = null
-): self {
-    $options ??= new ColorConversionOptions();
+    /**
+     * Converts the image to the specified ICC color profile.
+     *
+     * Returns a new independent image with converted pixel data.
+     */
+    public function convertToProfile(
+        string $targetProfile,
+        ?ColorConversionOptions $options = null
+    ): self {
+        $options ??= new ColorConversionOptions();
 
-    return $this->transform(
-        fn (ImageDriverInterface $driver) =>
+        return $this->transform(
+            fn (ImageDriverInterface $driver) =>
             $driver->convertToProfile(
                 $targetProfile,
-                $this->colorManagementConfig->sRgbProfile,
-                $this->colorManagementConfig->defaultRgbSourceProfile,
+                $this->colorManagementConfig->sRgbProfileOverride,
+                $this->colorManagementConfig->defaultUntaggedRgbSourceProfile,
                 $options
             )
-    );
-}
+        );
+    }
 
     /**
      * Saves the current image using the specified encoding options.
@@ -279,9 +279,9 @@ public function convertToProfile(
             $operation($driver);
 
             return self::fromDriver(
-    $driver,
-    $this->colorManagementConfig
-);
+                $driver,
+                $this->colorManagementConfig
+            );
         } catch (Throwable $exception) {
             try {
                 $driver->destroy();

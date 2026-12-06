@@ -78,19 +78,21 @@ interface ImageDriverInterface
         ?SaveOptions $options = null
     ): void;
 
-/**
- * Converts the image to the specified ICC color profile.
- *
- * An explicit source profile takes precedence over embedded profiles.
- * Otherwise, embedded ICC, PNG sRGB marker or configured RGB defaults
- * are used to determine the source color space.
- */
-public function convertToProfile(
-    string $targetProfile,
-    ?string $sRgbProfile,
-    ?string $defaultRgbSourceProfile,
-    ColorConversionOptions $options
-): void;
+    /**
+     * Converts the image to the specified ICC color profile.
+     *
+     * Source profile priority:
+     * 1. Explicit source profile.
+     * 2. Embedded ICC profile.
+     * 3. PNG sRGB marker with built-in or overridden sRGB profile.
+     * 4. Configured default profile for untagged RGB images.
+     */
+    public function convertToProfile(
+        string $targetProfile,
+        ?string $sRgbProfileOverride,
+        ?string $defaultUntaggedRgbSourceProfile,
+        ColorConversionOptions $options
+    ): void;
     /**
      * Releases resources owned by this driver.
      */

@@ -242,23 +242,31 @@ class ImagickSourceProfileResolverTest extends TestCase
         }
     }
 
-    public function test_it_requires_srgb_profile_for_png_srgb_marker(): void
+    public function test_it_uses_builtin_srgb_profile_for_png_srgb_marker(): void
     {
         $image = $this->createPngWithSrgbMarker();
 
+        $builtInProfilePath = dirname(__DIR__, 5)
+            . '/src/Resources/ColorProfiles/sRGB.icc';
+
         try {
-            $this->expectException(RuntimeException::class);
+            $this->assertFileIsReadable($builtInProfilePath);
 
-            $this->expectExceptionMessage(
-                'PNG declares sRGB, but no sRGB ICC profile is configured.'
-            );
-
-            $this->createResolver()->resolve(
+            $resolved = $this->createResolver()->resolve(
                 $image,
                 null,
                 $this->adobeRgbProfile,
                 new ColorConversionOptions()
             );
+
+            $this->assertProfileEquals(
+                $builtInProfilePath,
+                $resolved->profileData
+            );
+
+            $this->assertTrue($resolved->shouldAssignProfile);
+            $this->assertFalse($resolved->shouldRemoveEmbeddedProfile);
+            $this->assertTrue($resolved->shouldRemovePngSrgbMarker);
         } finally {
             $image->clear();
         }

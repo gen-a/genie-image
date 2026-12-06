@@ -95,7 +95,7 @@ class ImageColorConversionTest extends TestCase
         return new Image(
             new LocalFileSource($this->sourcePath),
             new ColorManagementConfig(
-                defaultRgbSourceProfile: $this->sourceProfile
+                defaultUntaggedRgbSourceProfile: $this->sourceProfile
             )
         );
     }
@@ -268,7 +268,7 @@ class ImageColorConversionTest extends TestCase
         $image = new Image(
             new LocalFileSource($cmykPath),
             new ColorManagementConfig(
-                defaultRgbSourceProfile: $this->sourceProfile
+                defaultUntaggedRgbSourceProfile: $this->sourceProfile
             )
         );
 
@@ -319,7 +319,7 @@ class ImageColorConversionTest extends TestCase
         $image = new Image(
             new LocalFileSource($pngPath),
             new ColorManagementConfig(
-                sRgbProfile: $this->sourceProfile
+                sRgbProfileOverride: $this->sourceProfile
             )
         );
 
@@ -371,7 +371,7 @@ class ImageColorConversionTest extends TestCase
         $image = new Image(
             new LocalFileSource($sourcePath),
             new ColorManagementConfig(
-                defaultRgbSourceProfile: $this->sourceProfile
+                defaultUntaggedRgbSourceProfile: $this->sourceProfile
             )
         );
 
@@ -564,8 +564,8 @@ class ImageColorConversionTest extends TestCase
         $source->clear();
 
         $config = new ColorManagementConfig(
-            sRgbProfile: $this->sourceProfile,
-            defaultRgbSourceProfile: $this->adobeRgbProfile
+            sRgbProfileOverride: $this->sourceProfile,
+            defaultUntaggedRgbSourceProfile: $this->adobeRgbProfile
         );
 
         $image = new Image(
@@ -971,14 +971,20 @@ class ImageColorConversionTest extends TestCase
             $controlConverted?->destroy();
         }
     }
-        public function test_png_srgb_marker_requires_configured_srgb_profile(): void
+
+    public function test_png_srgb_marker_uses_builtin_profile_by_default(): void
     {
         $pngPath = sys_get_temp_dir()
-            . '/genie-srgb-no-profile-'
+            . '/genie-srgb-builtin-'
             . bin2hex(random_bytes(8))
             . '.png';
 
         $this->outputPaths[] = $pngPath;
+
+        $builtInSrgbProfile = dirname(__DIR__, 2)
+            . '/src/Resources/ColorProfiles/sRGB.icc';
+
+        self::assertFileIsReadable($builtInSrgbProfile);
 
         $source = new Imagick();
         $source->newImage(
@@ -995,24 +1001,104 @@ class ImageColorConversionTest extends TestCase
         $source->writeImage($pngPath);
         $source->clear();
 
-        // Only the default RGB profile is configured.
-        // PNG sRGB marker must take precedence over this fallback.
+        // Verify that PNG contains sRGB marker but no embedded ICC.
+        $check = new Imagick($pngPath);
+
+        try {
+            $this->assertArrayHasKey(
+                'png:sRGB',
+                $check->getImageProperties('png:*')
+            );
+
+            $profiles = array_map(
+                'strtolower',
+                $check->getImageProfiles('*', false)
+            );
+
+            $this->assertNotContains('icc', $profiles);
+        } finally {
+            $check->clear();
+        }
+
+        // Configure Adobe RGB as fallback for untagged RGB.
+        // It must not override the PNG sRGB declaration.
         $image = new Image(
             new LocalFileSource($pngPath),
             new ColorManagementConfig(
-                defaultRgbSourceProfile: $this->adobeRgbProfile
+                defaultUntaggedRgbSourceProfile: $this->adobeRgbProfile
             )
         );
 
+        $automatic = null;
+        $explicitControl = null;
+
+        $automaticResult = null;
+        $controlResult = null;
+
+        $automaticPath = $this->outputPath();
+        $controlPath = $this->outputPath();
+
         try {
-            $this->expectException(RuntimeException::class);
-            $this->expectExceptionMessage(
-                'PNG declares sRGB, but no sRGB ICC profile is configured.'
+            // Automatically uses the built-in sRGB profile.
+            $automatic = $image->convertToProfile(
+                $this->targetProfile
             );
 
-            $image->convertToProfile($this->targetProfile);
+            // Control conversion explicitly selects the same built-in ICC.
+            $explicitControl = $image->convertToProfile(
+                $this->targetProfile,
+                new ColorConversionOptions(
+                    sourceProfile: $builtInSrgbProfile
+                )
+            );
+
+            $automatic->save($automaticPath);
+            $explicitControl->save($controlPath);
+
+            $automaticResult = new Imagick($automaticPath);
+            $controlResult = new Imagick($controlPath);
+
+            $this->assertSame(
+                Imagick::COLORSPACE_CMYK,
+                $automaticResult->getImageColorspace()
+            );
+
+            $this->assertSame(
+                hash('sha256', file_get_contents($this->targetProfile)),
+                hash('sha256', $automaticResult->getImageProfile('icc'))
+            );
+
+            $channels = [
+                Imagick::COLOR_CYAN,
+                Imagick::COLOR_MAGENTA,
+                Imagick::COLOR_YELLOW,
+                Imagick::COLOR_BLACK,
+            ];
+
+            foreach ([0, 8, 16, 24, 31] as $x) {
+                $automaticPixel = $automaticResult
+                    ->getImagePixelColor($x, 12);
+
+                $controlPixel = $controlResult
+                    ->getImagePixelColor($x, 12);
+
+                foreach ($channels as $channel) {
+                    $this->assertEqualsWithDelta(
+                        $controlPixel->getColorValue($channel),
+                        $automaticPixel->getColorValue($channel),
+                        0.000001,
+                        'PNG sRGB must use the built-in sRGB ICC profile.'
+                    );
+                }
+            }
         } finally {
+            $automaticResult?->clear();
+            $controlResult?->clear();
+
             $image->destroy();
+            $automatic?->destroy();
+            $explicitControl?->destroy();
         }
     }
+
 }

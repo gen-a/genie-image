@@ -14,59 +14,61 @@ class ColorManagementConfigTest extends TestCase
     {
         $config = new ColorManagementConfig();
 
-        $this->assertNull($config->sRgbProfile);
-        $this->assertNull($config->defaultRgbSourceProfile);
+        $this->assertNull($config->sRgbProfileOverride);
+        $this->assertNull($config->defaultUntaggedRgbSourceProfile);
     }
 
     public function test_it_accepts_custom_profiles(): void
     {
         $config = new ColorManagementConfig(
-            sRgbProfile: '/profiles/sRGBColorSpaceProfile.icm',
-            defaultRgbSourceProfile: '/profiles/AdobeRGB1998.icc'
+            sRgbProfileOverride: '/profiles/custom-sRGB.icc',
+            defaultUntaggedRgbSourceProfile: '/profiles/AdobeRGB1998.icc'
         );
 
         $this->assertSame(
-            '/profiles/sRGBColorSpaceProfile.icm',
-            $config->sRgbProfile
+            '/profiles/custom-sRGB.icc',
+            $config->sRgbProfileOverride
         );
 
         $this->assertSame(
             '/profiles/AdobeRGB1998.icc',
-            $config->defaultRgbSourceProfile
+            $config->defaultUntaggedRgbSourceProfile
         );
     }
 
-    public function test_it_accepts_only_srgb_profile(): void
+    public function test_it_accepts_only_srgb_profile_override(): void
     {
         $config = new ColorManagementConfig(
-            sRgbProfile: '/profiles/sRGBColorSpaceProfile.icm'
+            sRgbProfileOverride: '/profiles/custom-sRGB.icc'
         );
 
-        $this->assertNotNull($config->sRgbProfile);
-        $this->assertNull($config->defaultRgbSourceProfile);
+        $this->assertNotNull($config->sRgbProfileOverride);
+        $this->assertNull($config->defaultUntaggedRgbSourceProfile);
     }
 
-    public function test_it_accepts_only_default_rgb_profile(): void
+    public function test_it_accepts_only_default_untagged_rgb_profile(): void
     {
         $config = new ColorManagementConfig(
-            defaultRgbSourceProfile: '/profiles/AdobeRGB1998.icc'
+            defaultUntaggedRgbSourceProfile: '/profiles/AdobeRGB1998.icc'
         );
 
-        $this->assertNull($config->sRgbProfile);
-        $this->assertNotNull($config->defaultRgbSourceProfile);
+        $this->assertNull($config->sRgbProfileOverride);
+        $this->assertNotNull($config->defaultUntaggedRgbSourceProfile);
     }
 
-    public function test_it_rejects_empty_srgb_profile_path(): void
+    public function test_it_rejects_empty_srgb_profile_override_path(): void
     {
         $this->expectException(InvalidArgumentException::class);
 
-        new ColorManagementConfig(sRgbProfile: '  ');
+        new ColorManagementConfig(sRgbProfileOverride: '  ');
     }
 
-    public function test_it_rejects_empty_default_rgb_profile_path(): void
+    public function test_it_rejects_empty_default_untagged_rgb_profile_path(): void
     {
         $this->expectException(InvalidArgumentException::class);
 
-        new ColorManagementConfig(defaultRgbSourceProfile: '  ');
+        new ColorManagementConfig(
+            defaultUntaggedRgbSourceProfile: '  '
+        );
     }
 }

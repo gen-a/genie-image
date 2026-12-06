@@ -11,14 +11,30 @@ use RuntimeException;
 
 final class ImagickSourceProfileResolver
 {
+    /**
+     * Path to the built-in sRGB ICC profile.
+     */
+    private const BUILT_IN_SRGB_PROFILE_PATH =
+        __DIR__ . '/../../../Resources/ColorProfiles/sRGB.icc';
+
     public function __construct(
         private readonly IccProfileReader $iccProfileReader
     ) {
     }
-        public function resolve(
+
+    /**
+     * Determines the effective source ICC profile for an image.
+     *
+     * Priority:
+     * 1. Explicit source profile.
+     * 2. Embedded ICC profile.
+     * 3. PNG sRGB marker.
+     * 4. Configured default profile for untagged RGB.
+     */
+    public function resolve(
         NativeImagick $image,
-        ?string $sRgbProfile,
-        ?string $defaultRgbSourceProfile,
+        ?string $sRgbProfileOverride,
+        ?string $defaultUntaggedRgbSourceProfile,
         ColorConversionOptions $options
     ): ResolvedSourceProfile {
         $profiles = array_map(
@@ -34,6 +50,7 @@ final class ImagickSourceProfileResolver
         $shouldRemovePngSrgbMarker = false;
 
         if ($options->sourceProfile !== null) {
+            // Explicit source profile overrides automatic detection.
             $profileData = $this->iccProfileReader->read(
                 $options->sourceProfile,
                 'Source'
@@ -44,6 +61,7 @@ final class ImagickSourceProfileResolver
             $shouldRemovePngSrgbMarker = $hasSrgbMarker;
 
         } elseif ($hasEmbeddedProfile) {
+            // Use the embedded ICC profile.
             $embeddedProfile = $image->getImageProfile('icc');
 
             if (!is_string($embeddedProfile) || $embeddedProfile === '') {
@@ -58,15 +76,14 @@ final class ImagickSourceProfileResolver
             );
 
             $shouldRemovePngSrgbMarker = $hasSrgbMarker;
-                    } elseif ($hasSrgbMarker) {
-            if ($sRgbProfile === null) {
-                throw new RuntimeException(
-                    'PNG declares sRGB, but no sRGB ICC profile is configured.'
-                );
-            }
+
+        } elseif ($hasSrgbMarker) {
+            // Use the configured override or the built-in sRGB profile.
+            $sRgbProfilePath = $sRgbProfileOverride
+                ?? self::BUILT_IN_SRGB_PROFILE_PATH;
 
             $profileData = $this->iccProfileReader->read(
-                $sRgbProfile,
+                $sRgbProfilePath,
                 'sRGB source'
             );
 
@@ -74,18 +91,19 @@ final class ImagickSourceProfileResolver
             $shouldRemovePngSrgbMarker = true;
 
         } else {
+            // Untagged RGB requires an explicit user-configured assumption.
             $colorspace = $image->getImageColorspace();
 
             if ($this->isRgbColorspace($colorspace)) {
-                if ($defaultRgbSourceProfile === null) {
+                if ($defaultUntaggedRgbSourceProfile === null) {
                     throw new RuntimeException(
                         'No default RGB source profile is configured.'
                     );
                 }
 
                 $profileData = $this->iccProfileReader->read(
-                    $defaultRgbSourceProfile,
-                    'Default RGB source'
+                    $defaultUntaggedRgbSourceProfile,
+                    'Default untagged RGB source'
                 );
 
                 $shouldAssignProfile = true;
@@ -101,7 +119,8 @@ final class ImagickSourceProfileResolver
                 );
             }
         }
-                $this->assertSourceProfileMatchesImage(
+
+        $this->assertSourceProfileMatchesImage(
             $profileData,
             $image
         );
@@ -113,7 +132,8 @@ final class ImagickSourceProfileResolver
             shouldRemovePngSrgbMarker: $shouldRemovePngSrgbMarker,
         );
     }
-        /**
+
+    /**
      * Determines whether the image uses an RGB colorspace.
      */
     private function isRgbColorspace(int $colorspace): bool
@@ -142,7 +162,8 @@ final class ImagickSourceProfileResolver
 
         return $image->getImageProperty('png:sRGB') !== false;
     }
-        /**
+
+    /**
      * Ensures that the source ICC profile matches the image colorspace.
      */
     private function assertSourceProfileMatchesImage(
@@ -162,7 +183,8 @@ final class ImagickSourceProfileResolver
             );
         }
     }
-        /**
+
+    /**
      * Returns the ICC colorspace signature corresponding to the image.
      */
     private function getIccColorSpaceSignature(
