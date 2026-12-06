@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Genie\Image\Tests\Unit;
 
 use Genie\Image\Options\SaveOptions;
+use Genie\Image\Composition\CompositeOperator;
+use Genie\Image\Composition\MaskMode;
 use Genie\Image\Image;
 use Genie\Image\Drivers\Imagick\ImagickDriver;
 use Genie\Image\Source\Base64Source;
@@ -12,6 +14,7 @@ use Genie\Image\Source\LocalFileSource;
 use LogicException;
 use RuntimeException;
 use Imagick;
+use ImagickDraw;
 use ImagickPixel;
 use PHPUnit\Framework\TestCase;
 
@@ -286,6 +289,265 @@ class ImageTest extends TestCase
             foreach ([$jpegPath, $pngPath] as $path) {
                 if (is_file($path)) {
                     unlink($path);
+                }
+            }
+        }
+    }
+
+    private function createSolidImage(
+        string $color,
+        int $width = 12,
+        int $height = 8
+    ): string {
+        $path = sys_get_temp_dir()
+            . '/genie-image-fixture-' . bin2hex(random_bytes(8)) . '.png';
+
+        $imagick = new Imagick();
+        $imagick->newImage($width, $height, new ImagickPixel($color));
+        $imagick->setImageFormat('png');
+        $imagick->writeImage($path);
+        $imagick->clear();
+
+        return $path;
+    }
+
+    private function readPixel(string $path, int $x, int $y): array
+    {
+        $imagick = new Imagick($path);
+
+        try {
+            return $imagick->getImagePixelColor($x, $y)->getColor(1);
+        } finally {
+            $imagick->clear();
+        }
+    }
+
+    public function test_composite_returns_new_image_and_preserves_both_inputs(): void
+    {
+        $destinationPath = $this->createSolidImage('red');
+        $sourcePath = $this->createSolidImage('blue', 4, 4);
+
+        $destination = new Image(new LocalFileSource($destinationPath));
+        $source = new Image(new LocalFileSource($sourcePath));
+
+        $result = $destination->composite(
+            $source,
+            2,
+            1,
+            CompositeOperator::Copy
+        );
+
+        $outputPath = sys_get_temp_dir()
+            . '/genie-image-composite-' . bin2hex(random_bytes(8)) . '.png';
+
+        try {
+            $this->assertNotSame($destination, $result);
+            $this->assertSame(12, $result->getWidth());
+            $this->assertSame(8, $result->getHeight());
+
+            $result->save($outputPath);
+
+            $inside = $this->readPixel($outputPath, 3, 2);
+            $outside = $this->readPixel($outputPath, 0, 0);
+            $originalDestination = $this->readPixel($destinationPath, 3, 2);
+            $originalSource = $this->readPixel($sourcePath, 1, 1);
+
+            $this->assertGreaterThan(0.99, $inside['b']);
+            $this->assertGreaterThan(0.99, $outside['r']);
+            $this->assertGreaterThan(0.99, $originalDestination['r']);
+            $this->assertGreaterThan(0.99, $originalSource['b']);
+        } finally {
+            $destination->destroy();
+            $source->destroy();
+            $result->destroy();
+
+            foreach ([$destinationPath, $sourcePath, $outputPath] as $file) {
+                if (is_file($file)) {
+                    unlink($file);
+                }
+            }
+        }
+    }
+
+    public function test_mask_returns_new_image_and_preserves_original_images(): void
+    {
+        $destinationPath = $this->createSolidImage('red');
+        $maskPath = $this->createSolidImage('white');
+
+        $destination = new Image(new LocalFileSource($destinationPath));
+        $mask = new Image(new LocalFileSource($maskPath));
+
+        $result = $destination->mask($mask, MaskMode::Luminance);
+
+        $outputPath = sys_get_temp_dir()
+            . '/genie-image-mask-' . bin2hex(random_bytes(8)) . '.png';
+
+        try {
+            $this->assertNotSame($destination, $result);
+            $result->save($outputPath);
+
+            $resultPixel = $this->readPixel($outputPath, 4, 4);
+            $destinationPixel = $this->readPixel($destinationPath, 4, 4);
+            $maskPixel = $this->readPixel($maskPath, 4, 4);
+
+            // White luminance mask produces a fully opaque result.
+            $this->assertGreaterThan(0.99, $resultPixel['a']);
+            $this->assertGreaterThan(0.99, $destinationPixel['r']);
+            $this->assertGreaterThan(0.99, $maskPixel['r']);
+        } finally {
+            $destination->destroy();
+            $mask->destroy();
+            $result->destroy();
+
+            foreach ([$destinationPath, $maskPath, $outputPath] as $file) {
+                if (is_file($file)) {
+                    unlink($file);
+                }
+            }
+        }
+    }
+
+    public function test_mask_rejects_different_dimensions(): void
+    {
+        $destinationPath = $this->createSolidImage('red');
+        $maskPath = $this->createSolidImage('white', 6, 4);
+
+        $destination = new Image(new LocalFileSource($destinationPath));
+        $mask = new Image(new LocalFileSource($maskPath));
+
+        try {
+            $this->expectException(\InvalidArgumentException::class);
+
+            $destination->mask($mask, MaskMode::Luminance);
+        } finally {
+            $destination->destroy();
+            $mask->destroy();
+
+            foreach ([$destinationPath, $maskPath] as $file) {
+                if (is_file($file)) {
+                    unlink($file);
+                }
+            }
+        }
+    }
+    public function test_luminance_mask_supports_black_gray_and_white(): void
+    {
+        $destinationPath = $this->createSolidImage('red');
+
+        $maskPath = sys_get_temp_dir()
+            . '/genie-image-luminance-mask-' . bin2hex(random_bytes(8)) . '.png';
+
+        $maskImage = new Imagick();
+        $maskImage->newImage(12, 8, new ImagickPixel('black'));
+        $maskImage->setImageFormat('png');
+
+        $draw = new ImagickDraw();
+
+        $draw->setFillColor(new ImagickPixel('black'));
+        $draw->rectangle(0, 0, 3, 7);
+
+        $draw->setFillColor(new ImagickPixel('rgb(128, 128, 128)'));
+        $draw->rectangle(4, 0, 7, 7);
+
+        $draw->setFillColor(new ImagickPixel('white'));
+        $draw->rectangle(8, 0, 11, 7);
+
+        $maskImage->drawImage($draw);
+        $maskImage->writeImage($maskPath);
+
+        $draw->clear();
+        $maskImage->clear();
+
+        $destination = new Image(new LocalFileSource($destinationPath));
+        $mask = new Image(new LocalFileSource($maskPath));
+
+        $result = $destination->mask($mask, MaskMode::Luminance);
+
+        $outputPath = sys_get_temp_dir()
+            . '/genie-image-luminance-result-' . bin2hex(random_bytes(8)) . '.png';
+
+        try {
+            $result->save($outputPath);
+
+            $black = $this->readPixel($outputPath, 1, 4);
+            $gray = $this->readPixel($outputPath, 5, 4);
+            $white = $this->readPixel($outputPath, 9, 4);
+
+            $this->assertLessThan(0.01, $black['a']);
+            $this->assertGreaterThan(0.45, $gray['a']);
+            $this->assertLessThan(0.55, $gray['a']);
+            $this->assertGreaterThan(0.99, $white['a']);
+        } finally {
+            $destination->destroy();
+            $mask->destroy();
+            $result->destroy();
+
+            foreach ([$destinationPath, $maskPath, $outputPath] as $file) {
+                if (is_file($file)) {
+                    unlink($file);
+                }
+            }
+        }
+    }
+    public function test_alpha_mask_supports_transparent_semitransparent_and_opaque_pixels(): void
+    {
+        $destinationPath = $this->createSolidImage('red');
+
+        $maskPath = sys_get_temp_dir()
+            . '/genie-image-alpha-mask-' . bin2hex(random_bytes(8)) . '.png';
+
+$maskImage = new Imagick();
+$maskImage->newImage(
+    12,
+    8,
+    new ImagickPixel('rgba(255,255,255,0)')
+);
+$maskImage->setImageFormat('png');
+$maskImage->setImageAlphaChannel(Imagick::ALPHACHANNEL_ACTIVATE);
+
+$draw = new ImagickDraw();
+
+$draw->setFillColor('rgba(255,255,255,0)');
+$draw->rectangle(0, 0, 3, 7);
+
+$draw->setFillColor('rgba(255,255,255,0.5)');
+$draw->rectangle(4, 0, 7, 7);
+
+$draw->setFillColor('rgba(255,255,255,1)');
+$draw->rectangle(8, 0, 11, 7);
+
+$maskImage->drawImage($draw);
+$maskImage->writeImage($maskPath);
+
+$draw->clear();
+$maskImage->clear();
+
+        $destination = new Image(new LocalFileSource($destinationPath));
+        $mask = new Image(new LocalFileSource($maskPath));
+        $result = $destination->mask($mask, MaskMode::Alpha);
+
+        $outputPath = sys_get_temp_dir()
+            . '/genie-image-alpha-result-' . bin2hex(random_bytes(8)) . '.png';
+
+        try {
+            $result->save($outputPath);
+
+            $transparent = $this->readPixel($outputPath, 1, 4);
+            $semiTransparent = $this->readPixel($outputPath, 5, 4);
+            $opaque = $this->readPixel($outputPath, 9, 4);
+
+            $this->assertLessThan(0.01, $transparent['a']);
+            $this->assertGreaterThan(0.45, $semiTransparent['a']);
+            $this->assertLessThan(0.55, $semiTransparent['a']);
+            $this->assertGreaterThan(0.99, $opaque['a']);
+        } finally {
+            $destination->destroy();
+            $mask->destroy();
+            $result->destroy();
+
+            foreach ([$destinationPath, $maskPath, $outputPath] as $file) {
+                if (is_file($file)) {
+                    unlink($file);
                 }
             }
         }

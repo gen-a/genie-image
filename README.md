@@ -240,6 +240,102 @@ Coordinates are specified in pixels relative to the top-left corner.
 
 The selected region must fit within the source image boundaries.
 
+## Image Composition and Masks
+
+Genie Image exposes image composition and masking through the public `Image` API.
+Both operations return a new independent `Image` instance; the original destination
+and the source image or mask remain unchanged.
+
+### Composite
+
+`composite()` draws a source image onto the destination image at the specified
+pixel coordinates.
+
+```php
+use Genie\Image\Composition\CompositeOperator;
+use Genie\Image\Image;
+use Genie\Image\Source\LocalFileSource;
+
+$destination = new Image(
+    new LocalFileSource('/path/to/background.jpg')
+);
+
+$overlay = new Image(
+    new LocalFileSource('/path/to/overlay.png')
+);
+
+$composite = $destination->composite(
+    $overlay,
+    x: 120,
+    y: 80,
+    operator: CompositeOperator::Over
+);
+
+$composite->save('/path/to/composite.png');
+
+$composite->destroy();
+$overlay->destroy();
+$destination->destroy();
+```
+
+Coordinates are measured in pixels from the destination image's top-left corner.
+Source pixels outside the destination canvas are clipped.
+
+The `operator` argument is optional and defaults to `CompositeOperator::Over`.
+The `CompositeOperator` enum supports:
+
+| Case | Behavior |
+|---|---|
+| `Over` | Standard source-over compositing |
+| `Multiply` | Multiply blend |
+| `Screen` | Screen blend |
+| `Plus` | Additive blend |
+| `Copy` | Copy source pixels |
+
+### Mask
+
+`mask()` applies a mask to the destination image's opacity.
+
+```php
+use Genie\Image\Composition\MaskMode;
+use Genie\Image\Image;
+use Genie\Image\Source\LocalFileSource;
+
+$image = new Image(
+    new LocalFileSource('/path/to/image.png')
+);
+
+$mask = new Image(
+    new LocalFileSource('/path/to/mask.png')
+);
+
+$masked = $image->mask(
+    $mask,
+    mode: MaskMode::Alpha
+);
+
+$masked->save('/path/to/masked.png');
+
+$masked->destroy();
+$mask->destroy();
+$image->destroy();
+```
+
+The `mode` argument is optional and defaults to `MaskMode::Alpha`.
+
+`MaskMode` supports two modes:
+
+- `Alpha` — uses the mask image's alpha channel as the destination opacity.
+- `Luminance` — converts mask luminance to opacity: white is fully opaque,
+  black is fully transparent, and gray produces partial opacity.
+
+The mask must have exactly the same width and height as the destination image.
+A size mismatch raises `InvalidArgumentException`.
+
+Both operations preserve their input objects. You can continue using the
+destination, source image, and mask after creating the result. Remember to release
+each `Image` instance when it is no longer needed.
+
 ## Saving Images
 
 The output format is determined by the file extension.

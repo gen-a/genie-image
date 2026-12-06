@@ -7,6 +7,8 @@ namespace Genie\Image\Drivers\Imagick;
 use Genie\Image\Drivers\Imagick\Color\IccProfileReader;
 
 use Genie\Image\Drivers\Contracts\ImageDriverInterface;
+use Genie\Image\Composition\CompositeOperator;
+use Genie\Image\Composition\MaskMode;
 use Imagick as NativeImagick;
 use LogicException;
 use RuntimeException;
@@ -21,7 +23,7 @@ class ImagickDriver implements ImageDriverInterface
 {
     private readonly IccProfileReader $iccProfileReader;
 
-private readonly ImagickSourceProfileResolver $sourceProfileResolver;
+    private readonly ImagickSourceProfileResolver $sourceProfileResolver;
 
     private ?NativeImagick $image = null;
 
@@ -29,11 +31,11 @@ private readonly ImagickSourceProfileResolver $sourceProfileResolver;
 
     public function __construct()
     {
-    $this->iccProfileReader = new IccProfileReader();
+        $this->iccProfileReader = new IccProfileReader();
 
-    $this->sourceProfileResolver = new ImagickSourceProfileResolver(
-        $this->iccProfileReader
-    );
+        $this->sourceProfileResolver = new ImagickSourceProfileResolver(
+            $this->iccProfileReader
+        );
     }
 
     /**
@@ -104,6 +106,109 @@ private readonly ImagickSourceProfileResolver $sourceProfileResolver;
         return $copy;
     }
 
+    /**
+     * Composites another image onto this image at the given position.
+     *
+     * Coordinates are measured from the top-left corner of the destination.
+     * Parts of the source image outside the destination canvas are clipped.
+     */
+    public function composite(
+        ImageDriverInterface $source,
+        int $x,
+        int $y,
+        CompositeOperator $operator
+    ): void {
+        $destinationImage = $this->getLoadedImage();
+        $sourceImage = $this->getCompatibleSourceImage($source);
+
+        $compositeOperator = match ($operator) {
+            CompositeOperator::Over => NativeImagick::COMPOSITE_OVER,
+            CompositeOperator::Multiply => NativeImagick::COMPOSITE_MULTIPLY,
+            CompositeOperator::Screen => NativeImagick::COMPOSITE_SCREEN,
+            CompositeOperator::Plus => NativeImagick::COMPOSITE_PLUS,
+            CompositeOperator::Copy => NativeImagick::COMPOSITE_COPY,
+        };
+
+        try {
+            if (!$destinationImage->compositeImage(
+                $sourceImage,
+                $compositeOperator,
+                $x,
+                $y
+            )) {
+                throw new RuntimeException(
+                    'Unable to composite source image.'
+                );
+            }
+        } finally {
+            $sourceImage->clear();
+        }
+    }
+
+    /**
+     * Applies an alpha or luminance mask to this image.
+     *
+     * The mask must have exactly the same dimensions as the destination.
+     */
+    public function mask(
+        ImageDriverInterface $mask,
+        MaskMode $mode
+    ): void {
+        $destinationImage = $this->getLoadedImage();
+        $maskImage = $this->getCompatibleSourceImage($mask);
+
+        try {
+            if (
+                $maskImage->getImageWidth() !==
+                $destinationImage->getImageWidth() ||
+                $maskImage->getImageHeight() !==
+                $destinationImage->getImageHeight()
+            ) {
+                throw new InvalidArgumentException(
+                    'Mask dimensions must match destination image dimensions.'
+                );
+            }
+
+            if ($mode === MaskMode::Luminance) {
+                if (!$maskImage->setImageAlphaChannel(
+                    NativeImagick::ALPHACHANNEL_DEACTIVATE
+                )) {
+                    throw new RuntimeException(
+                        'Unable to disable the mask alpha channel.'
+                    );
+                }
+
+                if (!$maskImage->transformImageColorspace(
+                    NativeImagick::COLORSPACE_GRAY
+                )) {
+                    throw new RuntimeException(
+                        'Unable to convert the mask to grayscale.'
+                    );
+                }
+
+                if (!$maskImage->setImageAlphaChannel(
+                    NativeImagick::ALPHACHANNEL_COPY
+                )) {
+                    throw new RuntimeException(
+                        'Unable to copy mask luminance to its alpha channel.'
+                    );
+                }
+            }
+
+            if (!$destinationImage->compositeImage(
+                $maskImage,
+                NativeImagick::COMPOSITE_COPYOPACITY,
+                0,
+                0
+            )) {
+                throw new RuntimeException(
+                    'Unable to apply image mask.'
+                );
+            }
+        } finally {
+            $maskImage->clear();
+        }
+    }
 
     /**
      * Scales the image proportionally to fit within the specified dimensions.
@@ -412,7 +517,6 @@ private readonly ImagickSourceProfileResolver $sourceProfileResolver;
             $converted = null;
 
             $previous?->clear();
-
         } catch (Throwable $exception) {
             throw new RuntimeException(
                 'Unable to convert image to ICC profile: ' . $targetProfile,
@@ -551,75 +655,100 @@ private readonly ImagickSourceProfileResolver $sourceProfileResolver;
 
         $image->setImagePage(0, 0, 0, 0);
     }
-/**
- * Resolves the output format from the file extension.
- */
-private function getOutputFormat(string $path): string
-{
-    $extension = strtolower(
-        pathinfo($path, PATHINFO_EXTENSION)
-    );
-
-    return match ($extension) {
-        'jpg', 'jpeg' => 'JPEG',
-        'png' => 'PNG',
-        'webp' => 'WEBP',
-        'heic', 'heif' => 'HEIC',
-        'gif' => 'GIF',
-        'tif', 'tiff' => 'TIFF',
-        'bmp' => 'BMP',
-
-        default => throw new InvalidArgumentException(
-            "Unsupported output format: {$extension}"
-        ),
-    };
-}
-
-/**
- * Validates encoding options for the selected output format.
- */
-private function assertCompatibleSaveOptions(
-    string $format,
-    SaveOptions $options
-): void {
-    if (
-        $options->quality !== null &&
-        !in_array($format, ['JPEG', 'WEBP', 'HEIC'], true)
-    ) {
-        throw new InvalidArgumentException(
-            "Quality option is not supported for {$format} output."
+    /**
+     * Resolves the output format from the file extension.
+     */
+    private function getOutputFormat(string $path): string
+    {
+        $extension = strtolower(
+            pathinfo($path, PATHINFO_EXTENSION)
         );
+
+        return match ($extension) {
+            'jpg', 'jpeg' => 'JPEG',
+            'png' => 'PNG',
+            'webp' => 'WEBP',
+            'heic', 'heif' => 'HEIC',
+            'gif' => 'GIF',
+            'tif', 'tiff' => 'TIFF',
+            'bmp' => 'BMP',
+
+            default => throw new InvalidArgumentException(
+                "Unsupported output format: {$extension}"
+            ),
+        };
     }
 
-    if (
-        $options->compressionLevel !== null &&
-        $format !== 'PNG'
-    ) {
-        throw new InvalidArgumentException(
-            'Compression level is supported only for PNG output.'
-        );
-    }
-}
+    /**
+     * Validates encoding options for the selected output format.
+     */
+    private function assertCompatibleSaveOptions(
+        string $format,
+        SaveOptions $options
+    ): void {
+        if (
+            $options->quality !== null &&
+            !in_array($format, ['JPEG', 'WEBP', 'HEIC'], true)
+        ) {
+            throw new InvalidArgumentException(
+                "Quality option is not supported for {$format} output."
+            );
+        }
 
-/**
- * Maps the public rendering intent to the Imagick constant.
- */
-private function mapRenderingIntent(RenderingIntent $intent): int
-{
-    return match ($intent) {
-        RenderingIntent::Perceptual =>
+        if (
+            $options->compressionLevel !== null &&
+            $format !== 'PNG'
+        ) {
+            throw new InvalidArgumentException(
+                'Compression level is supported only for PNG output.'
+            );
+        }
+    }
+
+    /**
+     * Maps the public rendering intent to the Imagick constant.
+     */
+    private function mapRenderingIntent(RenderingIntent $intent): int
+    {
+        return match ($intent) {
+            RenderingIntent::Perceptual =>
             NativeImagick::RENDERINGINTENT_PERCEPTUAL,
 
-        RenderingIntent::RelativeColorimetric =>
+            RenderingIntent::RelativeColorimetric =>
             NativeImagick::RENDERINGINTENT_RELATIVE,
 
-        RenderingIntent::Saturation =>
+            RenderingIntent::Saturation =>
             NativeImagick::RENDERINGINTENT_SATURATION,
 
-        RenderingIntent::AbsoluteColorimetric =>
+            RenderingIntent::AbsoluteColorimetric =>
             NativeImagick::RENDERINGINTENT_ABSOLUTE,
-    };
-}
+        };
+    }
+    /**
+     * Returns an independent native copy of a compatible source driver.
+     *
+     * The current implementation uses Imagick as its only backend.
+     */
+    private function getCompatibleSourceImage(
+        ImageDriverInterface $source
+    ): NativeImagick {
+        if (!$source instanceof self) {
+            throw new InvalidArgumentException(
+                'The source image must use the Imagick driver.'
+            );
+        }
+
+        try {
+            return clone $source->getLoadedImage();
+        } catch (Throwable $exception) {
+            throw new RuntimeException(
+                'Unable to access the source image.',
+                0,
+                $exception
+            );
+        }
+    }
+
     /**
      * Returns the loaded native image instance.
      */

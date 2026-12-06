@@ -13,6 +13,8 @@ use Throwable;
 use Genie\Image\Options\SaveOptions;
 use Genie\Image\Color\ColorManagementConfig;
 use Genie\Image\Color\ColorConversionOptions;
+use Genie\Image\Composition\CompositeOperator;
+use Genie\Image\Composition\MaskMode;
 
 class Image
 {
@@ -148,6 +150,51 @@ class Image
         return $this->transform(
             static fn(ImageDriverInterface $driver) =>
             $driver->crop($width, $height, $x, $y)
+        );
+    }
+
+    /**
+     * Composites another image onto this image.
+     *
+     * Coordinates specify the top-left position of the source image.
+     * Parts of the source outside the destination canvas are clipped.
+     *
+     * Returns a new independent image. Neither input image is modified.
+     */
+    public function composite(
+        Image $source,
+        int $x,
+        int $y,
+        CompositeOperator $operator = CompositeOperator::Over
+    ): self {
+        return $this->transform(
+            static fn(ImageDriverInterface $driver) =>
+            $driver->composite(
+                $source->getDriver(),
+                $x,
+                $y,
+                $operator
+            )
+        );
+    }
+
+    /**
+     * Applies another image as an opacity mask.
+     *
+     * The mask must have the same dimensions as this image.
+     *
+     * Returns a new independent image. Neither input image is modified.
+     */
+    public function mask(
+        Image $mask,
+        MaskMode $mode = MaskMode::Alpha
+    ): self {
+        return $this->transform(
+            static fn(ImageDriverInterface $driver) =>
+            $driver->mask(
+                $mask->getDriver(),
+                $mode
+            )
         );
     }
     /**

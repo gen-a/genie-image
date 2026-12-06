@@ -6,6 +6,8 @@ namespace Genie\Image\Drivers\Contracts;
 
 use Genie\Image\Options\SaveOptions;
 use Genie\Image\Color\ColorConversionOptions;
+use Genie\Image\Composition\CompositeOperator;
+use Genie\Image\Composition\MaskMode;
 
 interface ImageDriverInterface
 {
@@ -59,6 +61,28 @@ interface ImageDriverInterface
     ): void;
 
     /**
+     * Composites another image onto the current image.
+     *
+     * Coordinates specify the top-left position of the source image.
+     */
+    public function composite(
+        ImageDriverInterface $source,
+        int $x,
+        int $y,
+        CompositeOperator $operator
+    ): void;
+
+    /**
+     * Applies another image as an opacity mask.
+     *
+     * The mask must have exactly the same dimensions as the current image.
+     */
+    public function mask(
+        ImageDriverInterface $mask,
+        MaskMode $mode
+    ): void;
+
+    /**
      * Returns the image width in pixels.
      */
     public function getWidth(): int;
@@ -67,6 +91,7 @@ interface ImageDriverInterface
      * Returns the image height in pixels.
      */
     public function getHeight(): int;
+
     /**
      * Saves the current image to the specified file.
      *
@@ -93,6 +118,7 @@ interface ImageDriverInterface
         ?string $defaultUntaggedRgbSourceProfile,
         ColorConversionOptions $options
     ): void;
+
     /**
      * Releases resources owned by this driver.
      */
