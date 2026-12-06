@@ -4,22 +4,25 @@ declare(strict_types=1);
 
 namespace Genie\Image\Source;
 
-use RuntimeException;
 use InvalidArgumentException;
+use RuntimeException;
+use Throwable;
 
 /**
  * Represents an image source provided as Base64 data.
+ *
+ * Decoded data is stored in a temporary file owned by this source.
  */
 class Base64Source extends AbstractImageSource
 {
-    private string $tempFile;
+    private ?string $tempFile = null;
 
     private const DEFAULT_MAX_SIZE = 50 * 1024 * 1024;
 
     /**
      * Creates a temporary file from Base64 data.
      *
-     * @param string $data Base64 string or Data URI.
+     * @param string $data Base64 string or Base64 Data URI.
      * @param string|null $tempDirectory Directory for temporary files.
      * @param int $maxSize Maximum decoded size in bytes.
      */
@@ -36,6 +39,7 @@ class Base64Source extends AbstractImageSource
 
         $data = trim($data);
 
+        // Extract Base64 payload from a Data URI.
         if (str_starts_with($data, 'data:')) {
             if (!preg_match(
                 '/\Adata:[a-zA-Z0-9!#$&^_.+-]+\/[a-zA-Z0-9!#$&^_.+-]+(?:;[a-zA-Z0-9!#$&^_.+-]+=[^;,]*)*;base64,(.*)\z/s',
@@ -50,14 +54,16 @@ class Base64Source extends AbstractImageSource
             $data = $matches[1];
         }
 
+        // Allow whitespace and line breaks in Base64 data.
         $data = preg_replace('/\s+/', '', $data);
 
-        if ($data === '' || $data === null) {
+        if ($data === null || $data === '') {
             throw new InvalidArgumentException(
                 'Base64 data cannot be empty.'
             );
         }
 
+        // Reject obviously oversized input before decoding.
         $estimatedSize = (int) (strlen($data) * 3 / 4);
 
         if ($estimatedSize > $maxSize + 2) {
@@ -74,6 +80,7 @@ class Base64Source extends AbstractImageSource
             );
         }
 
+        // Validate the exact decoded size.
         if (strlen($decoded) > $maxSize) {
             throw new InvalidArgumentException(
                 'Decoded data exceeds the maximum allowed size.'
@@ -82,8 +89,12 @@ class Base64Source extends AbstractImageSource
 
         $tempDirectory ??= sys_get_temp_dir() . '/genie-image';
 
+        // Create the temporary directory when necessary.
         if (!is_dir($tempDirectory)) {
-            if (!mkdir($tempDirectory, 0700, true) && !is_dir($tempDirectory)) {
+            if (
+                !@mkdir($tempDirectory, 0700, true) &&
+                !is_dir($tempDirectory)
+            ) {
                 throw new RuntimeException(
                     'Unable to create temporary directory.'
                 );
@@ -102,6 +113,7 @@ class Base64Source extends AbstractImageSource
             );
         }
 
+        // Create exactly one temporary file.
         $tempFile = @tempnam($resolvedDirectory, 'genie_');
 
         if ($tempFile === false) {
@@ -112,6 +124,7 @@ class Base64Source extends AbstractImageSource
 
         $resolvedTempFile = realpath($tempFile);
 
+        // Ensure that the file was created in the requested directory.
         if (
             $resolvedTempFile === false ||
             dirname($resolvedTempFile) !== $resolvedDirectory
@@ -123,46 +136,27 @@ class Base64Source extends AbstractImageSource
             );
         }
 
-        $this->tempFile = $resolvedTempFile;
+        try {
+            $written = @file_put_contents(
+                $resolvedTempFile,
+                $decoded,
+                LOCK_EX
+            );
 
-        if (!is_dir($tempDirectory)) {
-            if (!mkdir($tempDirectory, 0700, true) && !is_dir($tempDirectory)) {
+            if ($written === false || $written !== strlen($decoded)) {
                 throw new RuntimeException(
-                    'Unable to create temporary directory.'
+                    'Unable to write temporary image file.'
                 );
             }
-        }
 
-        if (!is_writable($tempDirectory)) {
-            throw new RuntimeException(
-                'Temporary directory is not writable.'
-            );
-        }
+            // Validate the completed file through the parent constructor.
+            parent::__construct($resolvedTempFile);
 
-        $tempFile = tempnam($tempDirectory, 'genie_');
+            // Take ownership only after successful initialization.
+            $this->tempFile = $resolvedTempFile;
+        } catch (Throwable $exception) {
+            @unlink($resolvedTempFile);
 
-        if ($tempFile === false) {
-            throw new RuntimeException(
-                'Unable to create temporary file.'
-            );
-        }
-
-        $written = file_put_contents($tempFile, $decoded, LOCK_EX);
-
-        if ($written === false || $written !== strlen($decoded)) {
-            @unlink($tempFile);
-
-            throw new RuntimeException(
-                'Unable to write temporary image file.'
-            );
-        }
-
-        $this->tempFile = $tempFile;
-
-        try {
-            parent::__construct($tempFile);
-        } catch (\Throwable $exception) {
-            @unlink($tempFile);
             throw $exception;
         }
     }
@@ -172,8 +166,23 @@ class Base64Source extends AbstractImageSource
      */
     public function cleanup(): void
     {
-        if (isset($this->tempFile) && is_file($this->tempFile)) {
-            @unlink($this->tempFile);
+        if ($this->tempFile === null) {
+            return;
         }
+
+        if (
+            !is_file($this->tempFile) ||
+            @unlink($this->tempFile)
+        ) {
+            $this->tempFile = null;
+        }
+    }
+
+    /**
+     * Releases the temporary file when the source is destroyed.
+     */
+    public function __destruct()
+    {
+        $this->cleanup();
     }
 }

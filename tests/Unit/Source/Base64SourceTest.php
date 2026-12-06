@@ -147,4 +147,34 @@ class Base64SourceTest extends TestCase
 
         new Base64Source($data, $this->tempDirectory);
     }
+    public function test_it_creates_only_one_temporary_file(): void
+    {
+        $source = new Base64Source(
+            base64_encode('Genie Image test'),
+            $this->tempDirectory
+        );
+
+        $files = glob($this->tempDirectory . '/genie_*') ?: [];
+
+        $this->assertCount(1, $files);
+        $this->assertSame($source->getPath(), $files[0]);
+
+        $source->cleanup();
+    }
+
+    public function test_destructor_removes_temporary_file(): void
+    {
+        $source = new Base64Source(
+            base64_encode('Genie Image test'),
+            $this->tempDirectory
+        );
+
+        $path = $source->getPath();
+
+        $this->assertFileExists($path);
+
+        unset($source);
+
+        $this->assertFileDoesNotExist($path);
+    }
 }
