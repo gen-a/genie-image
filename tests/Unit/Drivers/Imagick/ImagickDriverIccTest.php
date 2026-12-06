@@ -12,8 +12,7 @@ use PHPUnit\Framework\TestCase;
 
 class ImagickDriverIccTest extends TestCase
 {
-    private const ICC_PATH =
-        '/usr/share/color/icc/ghostscript/srgb.icc';
+    private const ICC_PATH =  __DIR__ . '/../../../../src/Resources/ColorProfiles/sRGB.icc';
 
     private string $sourcePath;
 

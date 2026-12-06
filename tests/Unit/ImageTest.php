@@ -496,31 +496,31 @@ class ImageTest extends TestCase
         $maskPath = sys_get_temp_dir()
             . '/genie-image-alpha-mask-' . bin2hex(random_bytes(8)) . '.png';
 
-$maskImage = new Imagick();
-$maskImage->newImage(
-    12,
-    8,
-    new ImagickPixel('rgba(255,255,255,0)')
-);
-$maskImage->setImageFormat('png');
-$maskImage->setImageAlphaChannel(Imagick::ALPHACHANNEL_ACTIVATE);
+        $maskImage = new Imagick();
+        $maskImage->newImage(
+            12,
+            8,
+            new ImagickPixel('rgba(255,255,255,0)')
+        );
+        $maskImage->setImageFormat('png');
+        $maskImage->setImageAlphaChannel(Imagick::ALPHACHANNEL_ACTIVATE);
 
-$draw = new ImagickDraw();
+        $draw = new ImagickDraw();
 
-$draw->setFillColor('rgba(255,255,255,0)');
-$draw->rectangle(0, 0, 3, 7);
+        $draw->setFillColor('rgba(255,255,255,0)');
+        $draw->rectangle(0, 0, 3, 7);
 
-$draw->setFillColor('rgba(255,255,255,0.5)');
-$draw->rectangle(4, 0, 7, 7);
+        $draw->setFillColor('rgba(255,255,255,0.5)');
+        $draw->rectangle(4, 0, 7, 7);
 
-$draw->setFillColor('rgba(255,255,255,1)');
-$draw->rectangle(8, 0, 11, 7);
+        $draw->setFillColor('rgba(255,255,255,1)');
+        $draw->rectangle(8, 0, 11, 7);
 
-$maskImage->drawImage($draw);
-$maskImage->writeImage($maskPath);
+        $maskImage->drawImage($draw);
+        $maskImage->writeImage($maskPath);
 
-$draw->clear();
-$maskImage->clear();
+        $draw->clear();
+        $maskImage->clear();
 
         $destination = new Image(new LocalFileSource($destinationPath));
         $mask = new Image(new LocalFileSource($maskPath));
@@ -550,6 +550,211 @@ $maskImage->clear();
                     unlink($file);
                 }
             }
+        }
+    }
+    public function test_transformed_image_survives_original_base64_source_cleanup(): void
+    {
+        $data = base64_encode(
+            file_get_contents($this->imagePath)
+        );
+
+        $source = new Base64Source($data);
+        $tempPath = $source->getPath();
+
+        $image = new Image($source);
+        $result = $image->cover(8, 8);
+
+        $outputPath = sys_get_temp_dir()
+            . '/genie-image-lifecycle-' . bin2hex(random_bytes(8)) . '.png';
+
+        try {
+            $image->destroy();
+
+            $this->assertFileDoesNotExist($tempPath);
+
+            $result->save($outputPath);
+
+            $this->assertFileExists($outputPath);
+            $this->assertSame(8, $result->getWidth());
+            $this->assertSame(8, $result->getHeight());
+        } finally {
+            $image->destroy();
+            $result->destroy();
+
+            if (is_file($outputPath)) {
+                unlink($outputPath);
+            }
+        }
+    }
+    public function test_destroying_transformed_image_does_not_affect_original(): void
+    {
+        $image = new Image(
+            new LocalFileSource($this->imagePath)
+        );
+
+        $result = $image->cover(8, 8);
+
+        $outputPath = sys_get_temp_dir()
+            . '/genie-image-original-' . bin2hex(random_bytes(8)) . '.png';
+
+        try {
+            $result->destroy();
+
+            // Original image must remain usable.
+            $this->assertSame(12, $image->getWidth());
+            $this->assertSame(8, $image->getHeight());
+
+            $image->save($outputPath);
+
+            $this->assertFileExists($outputPath);
+
+            $saved = new Imagick($outputPath);
+
+            try {
+                $this->assertSame(12, $saved->getImageWidth());
+                $this->assertSame(8, $saved->getImageHeight());
+            } finally {
+                $saved->clear();
+            }
+        } finally {
+            $result->destroy();
+            $image->destroy();
+
+            if (is_file($outputPath)) {
+                unlink($outputPath);
+            }
+        }
+    }
+    public function test_all_image_operations_reject_access_after_destroy(): void
+    {
+        $image = new Image(
+            new LocalFileSource($this->imagePath)
+        );
+
+        $other = new Image(
+            new LocalFileSource($this->imagePath)
+        );
+
+        $image->destroy();
+
+        $operations = [
+            'save' => fn() => $image->save(
+                sys_get_temp_dir() . '/destroyed-image-test.jpg'
+            ),
+            'crop' => fn() => $image->crop(4, 4),
+            'composite' => fn() => $image->composite($other, 0, 0),
+            'mask' => fn() => $image->mask($other),
+            'convertToProfile' => fn() => $image->convertToProfile(
+                '/path/to/profile.icc'
+            ),
+        ];
+
+        try {
+            foreach ($operations as $name => $operation) {
+                try {
+                    $operation();
+
+                    $this->fail(
+                        sprintf(
+                            'Operation "%s" should throw LogicException after destroy().',
+                            $name
+                        )
+                    );
+                } catch (LogicException) {
+                    $this->assertTrue(true);
+                }
+            }
+        } finally {
+            $image->destroy();
+            $other->destroy();
+        }
+    }
+    public function test_geometry_operations_reject_invalid_dimensions(): void
+    {
+        $image = new Image(new LocalFileSource($this->imagePath));
+
+        $operations = [
+            fn() => $image->scaleToFit(0, 8),
+            fn() => $image->scaleToFit(8, -1),
+            fn() => $image->scaleToCover(0, 8),
+            fn() => $image->scaleToCover(8, -1),
+            fn() => $image->cover(0, 8),
+            fn() => $image->cover(8, -1),
+            fn() => $image->crop(0, 8),
+            fn() => $image->crop(8, -1),
+        ];
+
+        try {
+            foreach ($operations as $operation) {
+                try {
+                    $operation();
+                    $this->fail('Expected InvalidArgumentException.');
+                } catch (\InvalidArgumentException) {
+                    $this->assertTrue(true);
+                }
+            }
+
+            $this->assertSame(12, $image->getWidth());
+            $this->assertSame(8, $image->getHeight());
+        } finally {
+            $image->destroy();
+        }
+    }
+    public function test_crop_rejects_negative_coordinates_and_out_of_bounds_area(): void
+    {
+        $image = new Image(new LocalFileSource($this->imagePath));
+
+        $operations = [
+            fn() => $image->crop(4, 4, -1, 0),
+            fn() => $image->crop(4, 4, 0, -1),
+            fn() => $image->crop(4, 4, 9, 0),
+            fn() => $image->crop(4, 4, 0, 5),
+        ];
+
+        try {
+            foreach ($operations as $operation) {
+                try {
+                    $operation();
+                    $this->fail('Expected InvalidArgumentException.');
+                } catch (\InvalidArgumentException) {
+                    $this->assertTrue(true);
+                }
+            }
+
+            $this->assertSame(12, $image->getWidth());
+            $this->assertSame(8, $image->getHeight());
+        } finally {
+            $image->destroy();
+        }
+    }
+    public function test_cover_rejects_invalid_offsets(): void
+    {
+        $image = new Image(new LocalFileSource($this->imagePath));
+
+        $operations = [
+            fn() => $image->cover(8, 8, -0.1, 0.5),
+            fn() => $image->cover(8, 8, 1.1, 0.5),
+            fn() => $image->cover(8, 8, 0.5, -0.1),
+            fn() => $image->cover(8, 8, 0.5, 1.1),
+            fn() => $image->cover(8, 8, NAN, 0.5),
+            fn() => $image->cover(8, 8, INF, 0.5),
+            fn() => $image->cover(8, 8, 0.5, -INF),
+        ];
+
+        try {
+            foreach ($operations as $operation) {
+                try {
+                    $operation();
+                    $this->fail('Expected InvalidArgumentException.');
+                } catch (\InvalidArgumentException) {
+                    $this->assertTrue(true);
+                }
+            }
+
+            $this->assertSame(12, $image->getWidth());
+            $this->assertSame(8, $image->getHeight());
+        } finally {
+            $image->destroy();
         }
     }
 }

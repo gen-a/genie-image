@@ -51,7 +51,7 @@ abstract class AbstractImageSource implements ImageSourceInterface
     public function getMimeType(): string
     {
         $finfo = new \finfo(FILEINFO_MIME_TYPE);
-        $mimeType = $finfo->file($this->path);
+        $mimeType = @$finfo->file($this->path);
 
         if ($mimeType === false) {
             throw new RuntimeException(
@@ -67,7 +67,7 @@ abstract class AbstractImageSource implements ImageSourceInterface
      */
     public function getSize(): int
     {
-        $size = filesize($this->path);
+        $size = @filesize($this->path);
 
         if ($size === false) {
             throw new RuntimeException(

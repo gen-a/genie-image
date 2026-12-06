@@ -12,6 +12,7 @@ use ImagickPixel;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Genie\Image\Color\ColorConversionOptions;
+use Genie\Image\Color\RenderingIntent;
 
 class ImageColorConversionTest extends TestCase
 {
@@ -1100,5 +1101,58 @@ class ImageColorConversionTest extends TestCase
             $explicitControl?->destroy();
         }
     }
+    public function test_it_converts_with_all_rendering_intents(): void
+    {
+        $image = $this->createImage();
 
+        $intents = [
+            RenderingIntent::Perceptual,
+            RenderingIntent::RelativeColorimetric,
+            RenderingIntent::Saturation,
+            RenderingIntent::AbsoluteColorimetric,
+        ];
+
+        try {
+            foreach ($intents as $intent) {
+                $converted = null;
+                $path = $this->outputPath();
+
+                try {
+                    $converted = $image->convertToProfile(
+                        $this->targetProfile,
+                        new ColorConversionOptions(
+                            renderingIntent: $intent
+                        )
+                    );
+
+                    $converted->save($path);
+                    $result = new Imagick($path);
+
+                    try {
+
+                        $this->assertSame(
+                            Imagick::COLORSPACE_CMYK,
+                            $result->getImageColorspace(),
+                            "{$intent->name} must produce CMYK output."
+                        );
+
+                        $this->assertSame(
+                            hash('sha256', file_get_contents($this->targetProfile)),
+                            hash('sha256', $result->getImageProfile('icc')),
+                            "{$intent->name} must preserve the target ICC profile."
+                        );
+
+                        $this->assertSame(32, $result->getImageWidth());
+                        $this->assertSame(24, $result->getImageHeight());
+                    } finally {
+                        $result->clear();
+                    }
+                } finally {
+                    $converted?->destroy();
+                }
+            }
+        } finally {
+            $image->destroy();
+        }
+    }
 }

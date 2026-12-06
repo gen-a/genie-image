@@ -177,4 +177,64 @@ class Base64SourceTest extends TestCase
 
         $this->assertFileDoesNotExist($path);
     }
+    public function test_it_rejects_non_positive_maximum_size(): void
+    {
+        foreach ([0, -1] as $maxSize) {
+            try {
+                new Base64Source(
+                    base64_encode('test'),
+                    $this->tempDirectory,
+                    $maxSize
+                );
+
+                $this->fail('Expected InvalidArgumentException.');
+            } catch (InvalidArgumentException) {
+                $this->assertTrue(true);
+            }
+        }
+    }
+
+    public function test_it_accepts_data_at_exact_maximum_size(): void
+    {
+        $data = 'Genie Image test';
+
+        $source = new Base64Source(
+            base64_encode($data),
+            $this->tempDirectory,
+            strlen($data)
+        );
+
+        $this->assertSame($data, file_get_contents($source->getPath()));
+
+        $source->cleanup();
+    }
+    public function test_it_rejects_temp_directory_inside_regular_file(): void
+    {
+        $blockingFile = $this->tempDirectory . '/blocker';
+
+        file_put_contents($blockingFile, 'not a directory');
+
+        $invalidDirectory = $blockingFile . '/nested';
+
+        $this->expectException(\RuntimeException::class);
+
+        new Base64Source(
+            base64_encode('test'),
+            $invalidDirectory
+        );
+    }
+    public function test_it_accepts_base64_with_whitespace(): void
+    {
+        $encoded = base64_encode('Genie Image test');
+        $data = chunk_split($encoded, 4, "\n");
+
+        $source = new Base64Source($data, $this->tempDirectory);
+
+        $this->assertSame(
+            'Genie Image test',
+            file_get_contents($source->getPath())
+        );
+
+        $source->cleanup();
+    }
 }

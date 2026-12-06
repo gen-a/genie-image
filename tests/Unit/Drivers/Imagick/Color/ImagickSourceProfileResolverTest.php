@@ -106,7 +106,7 @@ class ImagickSourceProfileResolverTest extends TestCase
 
         return new Imagick($path);
     }
-
+   
     private function assertProfileEquals(
         string $expectedPath,
         string $actualData
@@ -340,6 +340,27 @@ class ImagickSourceProfileResolverTest extends TestCase
                 new ColorConversionOptions(
                     sourceProfile: $this->cmykProfile
                 )
+            );
+        } finally {
+            $image->clear();
+        }
+    }
+    public function test_it_rejects_unprofiled_rgb_without_default_profile(): void
+    {
+        $image = $this->createRgbImage();
+
+        try {
+            $this->expectException(RuntimeException::class);
+
+            $this->expectExceptionMessage(
+                'No default RGB source profile is configured.'
+            );
+
+            $this->createResolver()->resolve(
+                $image,
+                null,
+                null,
+                new ColorConversionOptions()
             );
         } finally {
             $image->clear();

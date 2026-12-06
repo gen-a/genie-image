@@ -63,4 +63,39 @@ class AbstractImageSourceTest extends TestCase
 
         $this->assertFileExists($path);
     }
+    public function test_it_throws_when_source_file_is_removed(): void
+    {
+        $path = dirname(__DIR__, 2) . '/Fixtures/test.txt';
+        $temporaryPath = sys_get_temp_dir()
+            . '/genie-source-test-' . bin2hex(random_bytes(8));
+
+        copy($path, $temporaryPath);
+
+        $source = $this->createSource($temporaryPath);
+
+        unlink($temporaryPath);
+
+        try {
+            $source->getMimeType();
+
+            $this->fail('Expected RuntimeException.');
+        } catch (\RuntimeException) {
+            $this->assertTrue(true);
+        }
+    }
+    public function test_it_throws_when_source_file_is_removed_before_get_size(): void
+    {
+        $temporaryPath = sys_get_temp_dir()
+            . '/genie-source-test-' . bin2hex(random_bytes(8));
+
+        copy(dirname(__DIR__, 2) . '/Fixtures/test.txt', $temporaryPath);
+
+        $source = $this->createSource($temporaryPath);
+
+        unlink($temporaryPath);
+
+        $this->expectException(\RuntimeException::class);
+
+        $source->getSize();
+    }
 }

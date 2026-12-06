@@ -166,4 +166,13 @@ class IccProfileReaderTest extends TestCase
 
         $reader->read($path, 'Test');
     }
+    public function test_it_rejects_empty_profile_path(): void
+    {
+        $reader = new IccProfileReader();
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('is not readable');
+
+        $reader->read('   ', 'Test');
+    }
 }
