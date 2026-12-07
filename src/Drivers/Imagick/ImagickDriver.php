@@ -70,6 +70,10 @@ class ImagickDriver implements ImageDriverInterface
 
             $image->setIteratorIndex(0);
 
+            $image->setIteratorIndex(0);
+
+            $this->normalizeOrientation($image);
+
             $this->image = $image;
         } catch (Throwable $exception) {
             $image->clear();
@@ -774,5 +778,52 @@ class ImagickDriver implements ImageDriverInterface
                 'This image driver has already been destroyed.'
             );
         }
+    }
+    /**
+     * Applies EXIF orientation to the image pixels.
+     */
+    private function normalizeOrientation(NativeImagick $image): void
+    {
+        $orientation = $image->getImageOrientation();
+
+        switch ($orientation) {
+            case NativeImagick::ORIENTATION_TOPLEFT:
+                return;
+
+            case NativeImagick::ORIENTATION_TOPRIGHT:
+                $image->flopImage();
+                break;
+
+            case NativeImagick::ORIENTATION_BOTTOMRIGHT:
+                $image->rotateImage(new \ImagickPixel('none'), 180);
+                break;
+
+            case NativeImagick::ORIENTATION_BOTTOMLEFT:
+                $image->flipImage();
+                break;
+
+            case NativeImagick::ORIENTATION_LEFTTOP:
+                $image->flopImage();
+                $image->rotateImage(new \ImagickPixel('none'), 270);
+                break;
+
+            case NativeImagick::ORIENTATION_RIGHTTOP:
+                $image->rotateImage(new \ImagickPixel('none'), 90);
+                break;
+
+            case NativeImagick::ORIENTATION_RIGHTBOTTOM:
+                $image->flopImage();
+                $image->rotateImage(new \ImagickPixel('none'), 90);
+                break;
+
+            case NativeImagick::ORIENTATION_LEFTBOTTOM:
+                $image->rotateImage(new \ImagickPixel('none'), 270);
+                break;
+
+            default:
+                return;
+        }
+
+        $image->setImageOrientation(NativeImagick::ORIENTATION_TOPLEFT);
     }
 }
