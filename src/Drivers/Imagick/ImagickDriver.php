@@ -70,8 +70,6 @@ class ImagickDriver implements ImageDriverInterface
 
             $image->setIteratorIndex(0);
 
-            $image->setIteratorIndex(0);
-
             $this->normalizeOrientation($image);
 
             $this->image = $image;

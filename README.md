@@ -12,6 +12,7 @@ Genie Image is a standalone PHP library designed for predictable image processin
 - Proportional resizing and precise cropping.
 - Save images with format-specific encoding options.
 - ICC color profile conversion.
+- Automatic normalization of EXIF image orientation.
 - Configurable rendering intent and Black Point Compensation.
 - Automatic cleanup of resources and temporary files.
 - Internal driver abstraction.
@@ -84,7 +85,7 @@ The original file is never modified or deleted by the source.
 
 ### Uploaded File
 
-Use `UploadedFileSource` with an object implementing PHP's `SplFileInfo`, including compatible uploaded-file objects.
+Use `UploadedFileSource` with an instance of PHP's `SplFileInfo` or one of its subclasses, including compatible uploaded-file objects.
 
 ```php
 use Genie\Image\Image;
@@ -118,7 +119,7 @@ $image = new Image(
 );
 ```
 
-The default maximum decoded size is 50 MB.
+The default maximum decoded size is 50 MiB.
 
 A custom temporary directory and maximum size can be specified:
 
@@ -152,6 +153,8 @@ Operations that trigger loading include:
 - `getHeight()`
 - `getAspectRatio()`
 - Geometric transformations
+- `composite()`
+- `mask()`
 - `save()`
 - `convertToProfile()`
 
@@ -448,7 +451,7 @@ The source profile is selected using the following priority:
 3. PNG sRGB marker, using the built-in sRGB profile or configured override.
 4. Configured default profile for untagged RGB images.
 
-Unprofiled CMYK images and unsupported colorspaces require an explicit source profile.
+Unprofiled CMYK images require an explicit source ICC profile. Unsupported image colorspaces cannot be processed automatically.
 
 The selected source profile must match the image's color space.
 
