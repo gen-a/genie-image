@@ -30,7 +30,6 @@ Genie Image is a standalone PHP library designed for predictable image processin
 composer require genie/image
 ```
 
-*This command assumes the package is available through Packagist.*
 
 ## Quick Start
 
@@ -120,6 +119,8 @@ $image = new Image(
 ```
 
 The default maximum decoded size is 50 MiB.
+
+By default, temporary files are stored in a `genie-image` subdirectory of PHP's system temporary directory.
 
 A custom temporary directory and maximum size can be specified:
 
