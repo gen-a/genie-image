@@ -2,7 +2,20 @@
 
 All notable changes to Genie Image will be documented in this file.
 
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/).
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and the project adheres to [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [1.1.0] - 2026-12-23
+
+### Added
+
+- Added exact image resizing with `resize()`.
+
+### Improved
+
+- Improved image processing and color profile management.
 
 ## [Unreleased]
 
@@ -49,3 +62,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ---
 
 Future releases will receive their own version sections above this entry.
+
