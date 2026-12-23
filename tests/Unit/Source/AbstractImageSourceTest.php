@@ -12,7 +12,7 @@ class AbstractImageSourceTest extends TestCase
 {
     private function createSource(string $path): AbstractImageSource
     {
-        return new class($path) extends AbstractImageSource {};
+        return new class ($path) extends AbstractImageSource {};
     }
 
     public function test_it_returns_canonical_path(): void

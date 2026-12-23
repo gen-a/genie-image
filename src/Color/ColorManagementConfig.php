@@ -17,8 +17,8 @@ final readonly class ColorManagementConfig
     ) {
         foreach ([
             'sRGB profile override' => $sRgbProfileOverride,
-            'Default untagged RGB source profile' =>
-                $defaultUntaggedRgbSourceProfile,
+            'Default untagged RGB source profile'
+                => $defaultUntaggedRgbSourceProfile,
         ] as $label => $path) {
             if ($path !== null && trim($path) === '') {
                 throw new InvalidArgumentException(

@@ -6,3 +6,7 @@
 .env.*
 *.log
 .DS_Store
+
+# PHP CS Fixer configuration
+/.php-cs-fixer.cache
+/.php-cs-fixer.php

@@ -15,9 +15,9 @@ final class IccProfileReader
     public function read(string $path, string $label): string
     {
         if (
-            trim($path) === '' ||
-            !is_file($path) ||
-            !is_readable($path)
+            trim($path) === ''
+            || !is_file($path)
+            || !is_readable($path)
         ) {
             throw new InvalidArgumentException(
                 "{$label} ICC profile is not readable: {$path}"
@@ -52,14 +52,19 @@ final class IccProfileReader
             );
         }
 
-        $declaredSize = unpack(
-            'Nsize',
-            substr($profile, 0, 4)
-        )['size'];
+        $header = unpack('Nsize', substr($profile, 0, 4));
+
+        if ($header === false || !isset($header['size'])) {
+            throw new InvalidArgumentException(
+                "Invalid {$label} ICC profile: unable to read declared size."
+            );
+        }
+
+        $declaredSize = $header['size'];
 
         if (
-            $declaredSize < 128 ||
-            $declaredSize > strlen($profile)
+            $declaredSize < 128
+            || $declaredSize > strlen($profile)
         ) {
             throw new InvalidArgumentException(
                 "Invalid {$label} ICC profile: incorrect declared size."

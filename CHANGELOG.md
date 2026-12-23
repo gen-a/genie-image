@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Local file, uploaded file, and Base64 image sources.
 - Base64 Data URI support with a configurable decoded-size limit.
 - Geometric transformations:
+  - `resize()` for exact dimensions without preserving aspect ratio.
   - `scaleToFit()`
   - `scaleToCover()`
   - `cover()`

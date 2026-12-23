@@ -12,13 +12,13 @@ use InvalidArgumentException;
 final readonly class ColorConversionOptions
 {
     public function __construct(
-    public ?string $sourceProfile = null,
-    public RenderingIntent $renderingIntent = RenderingIntent::RelativeColorimetric,
-    public bool $blackPointCompensation = true,
+        public ?string $sourceProfile = null,
+        public RenderingIntent $renderingIntent = RenderingIntent::RelativeColorimetric,
+        public bool $blackPointCompensation = true,
     ) {
         if (
-            $sourceProfile !== null &&
-            trim($sourceProfile) === ''
+            $sourceProfile !== null
+            && trim($sourceProfile) === ''
         ) {
             throw new InvalidArgumentException(
                 'Source profile path cannot be empty.'

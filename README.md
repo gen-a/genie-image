@@ -9,7 +9,7 @@ Genie Image is a standalone PHP library designed for predictable image processin
 - Lazy image loading.
 - Immutable geometric transformations.
 - Local file, uploaded file, and Base64 image sources.
-- Proportional resizing and precise cropping.
+- Exact-dimension and proportional resizing, plus precise cropping.
 - Save images with format-specific encoding options.
 - ICC color profile conversion.
 - Automatic normalization of EXIF image orientation.
@@ -177,6 +177,20 @@ Dimensions are returned in pixels.
 All geometric transformations return a new independent `Image` instance.
 
 The original image remains unchanged.
+
+### Resize to Exact Dimensions
+
+Resizes the image to the exact specified width and height without preserving
+its aspect ratio.
+
+```php
+$resized = $image->resize(1200, 800);
+```
+
+The returned image has exactly the requested dimensions. The original image
+remains unchanged.
+
+Both dimensions must be greater than zero.
 
 ### Scale to Fit
 

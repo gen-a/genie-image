@@ -633,7 +633,7 @@ class ImagickDriverTest extends TestCase
             $destination->load($destinationPath);
             $mask->load($maskPath);
 
-            $destination->mask($mask,  MaskMode::Luminance);
+            $destination->mask($mask, MaskMode::Luminance);
             $destination->save($outputPath);
 
             $image = new Imagick($outputPath);
@@ -717,7 +717,7 @@ class ImagickDriverTest extends TestCase
             $destination->load($destinationPath);
             $mask->load($maskPath);
 
-            $destination->mask($mask,  MaskMode::Luminance);
+            $destination->mask($mask, MaskMode::Luminance);
             $destination->save($outputPath);
 
             $image = new Imagick($outputPath);

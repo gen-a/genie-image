@@ -16,8 +16,8 @@ final readonly class SaveOptions
         public ?int $compressionLevel = null,
     ) {
         if (
-            $quality !== null &&
-            ($quality < 0 || $quality > 100)
+            $quality !== null
+            && ($quality < 0 || $quality > 100)
         ) {
             throw new InvalidArgumentException(
                 'Quality must be between 0 and 100.'
@@ -25,8 +25,8 @@ final readonly class SaveOptions
         }
 
         if (
-            $compressionLevel !== null &&
-            ($compressionLevel < 0 || $compressionLevel > 9)
+            $compressionLevel !== null
+            && ($compressionLevel < 0 || $compressionLevel > 9)
         ) {
             throw new InvalidArgumentException(
                 'Compression level must be between 0 and 9.'

@@ -11,6 +11,5 @@ final readonly class ResolvedSourceProfile
         public bool $shouldAssignProfile,
         public bool $shouldRemoveEmbeddedProfile,
         public bool $shouldRemovePngSrgbMarker,
-    ) {
-    }
+    ) {}
 }

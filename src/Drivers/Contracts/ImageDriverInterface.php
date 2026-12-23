@@ -22,6 +22,12 @@ interface ImageDriverInterface
     public function copy(): self;
 
     /**
+     * Resizes the image to the exact specified dimensions without preserving
+     * the aspect ratio.
+     */
+    public function resize(int $width, int $height): void;
+
+    /**
      * Scales the image proportionally to fit within the specified dimensions.
      *
      * The entire image remains visible without cropping.

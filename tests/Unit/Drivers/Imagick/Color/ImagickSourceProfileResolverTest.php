@@ -106,7 +106,7 @@ class ImagickSourceProfileResolverTest extends TestCase
 
         return new Imagick($path);
     }
-   
+
     private function assertProfileEquals(
         string $expectedPath,
         string $actualData

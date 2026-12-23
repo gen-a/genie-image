@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Genie\Image\Drivers\Imagick;
 
 use Genie\Image\Drivers\Imagick\Color\IccProfileReader;
-
 use Genie\Image\Drivers\Contracts\ImageDriverInterface;
 use Genie\Image\Composition\CompositeOperator;
 use Genie\Image\Composition\MaskMode;
@@ -161,10 +160,10 @@ class ImagickDriver implements ImageDriverInterface
 
         try {
             if (
-                $maskImage->getImageWidth() !==
-                $destinationImage->getImageWidth() ||
-                $maskImage->getImageHeight() !==
-                $destinationImage->getImageHeight()
+                $maskImage->getImageWidth()
+                !== $destinationImage->getImageWidth()
+                || $maskImage->getImageHeight()
+                !== $destinationImage->getImageHeight()
             ) {
                 throw new InvalidArgumentException(
                     'Mask dimensions must match destination image dimensions.'
@@ -217,6 +216,17 @@ class ImagickDriver implements ImageDriverInterface
      *
      * The entire image remains visible without cropping.
      */
+    /**
+     * Resizes the image to the exact specified dimensions without preserving
+     * the aspect ratio.
+     */
+    public function resize(int $width, int $height): void
+    {
+        $this->assertValidDimensions($width, $height);
+
+        $this->resizeTo($width, $height);
+    }
+
     public function scaleToFit(int $width, int $height): void
     {
         $this->assertValidDimensions($width, $height);
@@ -274,12 +284,12 @@ class ImagickDriver implements ImageDriverInterface
         $this->assertValidDimensions($width, $height);
 
         if (
-            !is_finite($offsetX) ||
-            !is_finite($offsetY) ||
-            $offsetX < 0.0 ||
-            $offsetX > 1.0 ||
-            $offsetY < 0.0 ||
-            $offsetY > 1.0
+            !is_finite($offsetX)
+            || !is_finite($offsetY)
+            || $offsetX < 0.0
+            || $offsetX > 1.0
+            || $offsetY < 0.0
+            || $offsetY > 1.0
         ) {
             throw new InvalidArgumentException(
                 'Cover offsets must be between 0.0 and 1.0.'
@@ -324,10 +334,10 @@ class ImagickDriver implements ImageDriverInterface
         $imageHeight = $image->getImageHeight();
 
         if (
-            $width > $imageWidth ||
-            $height > $imageHeight ||
-            $x > $imageWidth - $width ||
-            $y > $imageHeight - $height
+            $width > $imageWidth
+            || $height > $imageHeight
+            || $x > $imageWidth - $width
+            || $y > $imageHeight - $height
         ) {
             throw new InvalidArgumentException(
                 'Crop area exceeds the image boundaries.'
@@ -486,8 +496,8 @@ class ImagickDriver implements ImageDriverInterface
 
             // Assign the resolved source profile when necessary.
             if (
-                $resolvedSourceProfile->shouldAssignProfile &&
-                !$converted->profileImage(
+                $resolvedSourceProfile->shouldAssignProfile
+                && !$converted->profileImage(
                     'icc',
                     $resolvedSourceProfile->profileData
                 )
@@ -689,8 +699,8 @@ class ImagickDriver implements ImageDriverInterface
         SaveOptions $options
     ): void {
         if (
-            $options->quality !== null &&
-            !in_array($format, ['JPEG', 'WEBP', 'HEIC'], true)
+            $options->quality !== null
+            && !in_array($format, ['JPEG', 'WEBP', 'HEIC'], true)
         ) {
             throw new InvalidArgumentException(
                 "Quality option is not supported for {$format} output."
@@ -698,8 +708,8 @@ class ImagickDriver implements ImageDriverInterface
         }
 
         if (
-            $options->compressionLevel !== null &&
-            $format !== 'PNG'
+            $options->compressionLevel !== null
+            && $format !== 'PNG'
         ) {
             throw new InvalidArgumentException(
                 'Compression level is supported only for PNG output.'
@@ -709,21 +719,23 @@ class ImagickDriver implements ImageDriverInterface
 
     /**
      * Maps the public rendering intent to the Imagick constant.
+     *
+     * @return 0|1|2|3|4
      */
     private function mapRenderingIntent(RenderingIntent $intent): int
     {
         return match ($intent) {
-            RenderingIntent::Perceptual =>
-            NativeImagick::RENDERINGINTENT_PERCEPTUAL,
+            RenderingIntent::Perceptual
+            => NativeImagick::RENDERINGINTENT_PERCEPTUAL,
 
-            RenderingIntent::RelativeColorimetric =>
-            NativeImagick::RENDERINGINTENT_RELATIVE,
+            RenderingIntent::RelativeColorimetric
+            => NativeImagick::RENDERINGINTENT_RELATIVE,
 
-            RenderingIntent::Saturation =>
-            NativeImagick::RENDERINGINTENT_SATURATION,
+            RenderingIntent::Saturation
+            => NativeImagick::RENDERINGINTENT_SATURATION,
 
-            RenderingIntent::AbsoluteColorimetric =>
-            NativeImagick::RENDERINGINTENT_ABSOLUTE,
+            RenderingIntent::AbsoluteColorimetric
+            => NativeImagick::RENDERINGINTENT_ABSOLUTE,
         };
     }
     /**

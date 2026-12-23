@@ -39,9 +39,9 @@ class ImageColorConversionTest extends TestCase
             . '/AdobeRGB1998.icc';
 
         if (
-            !is_readable($this->sourceProfile) ||
-            !is_readable($this->targetProfile) ||
-            !is_readable($this->adobeRgbProfile)
+            !is_readable($this->sourceProfile)
+            || !is_readable($this->targetProfile)
+            || !is_readable($this->adobeRgbProfile)
         ) {
             $this->markTestSkipped(
                 'RGB and CMYK test ICC profiles are required.'
@@ -182,8 +182,27 @@ class ImageColorConversionTest extends TestCase
 
     public function test_it_requires_default_profile_for_unprofiled_rgb(): void
     {
+        // TIFF avoids the PNG sRGB marker, which is a valid source-profile
+        // declaration and would correctly bypass the default-profile check.
+        $unprofiledPath = sys_get_temp_dir()
+            . '/genie-unprofiled-rgb-'
+            . bin2hex(random_bytes(8))
+            . '.tif';
+
+        $this->outputPaths[] = $unprofiledPath;
+
+        $source = new Imagick();
+        $source->newImage(
+            32,
+            24,
+            new ImagickPixel('#789abc')
+        );
+        $source->setImageFormat('TIFF');
+        $source->writeImage($unprofiledPath);
+        $source->clear();
+
         $image = new Image(
-            new LocalFileSource($this->sourcePath)
+            new LocalFileSource($unprofiledPath)
         );
 
         try {
@@ -420,11 +439,11 @@ class ImageColorConversionTest extends TestCase
                 $explicitValues = [];
 
                 foreach ($channels as $channel) {
-                    $defaultValues[] =
-                        $defaultPixel->getColorValue($channel);
+                    $defaultValues[]
+                        = $defaultPixel->getColorValue($channel);
 
-                    $explicitValues[] =
-                        $explicitPixel->getColorValue($channel);
+                    $explicitValues[]
+                        = $explicitPixel->getColorValue($channel);
                 }
 
                 $this->assertNotEquals(

@@ -158,6 +158,26 @@ class ImageTest extends TestCase
 
         $image->getWidth();
     }
+    public function test_resize_returns_exact_dimensions_without_preserving_aspect_ratio(): void
+    {
+        $image = new Image(new LocalFileSource($this->imagePath));
+
+        $resized = $image->resize(7, 5);
+
+        try {
+            $this->assertNotSame($image, $resized);
+
+            $this->assertSame(12, $image->getWidth());
+            $this->assertSame(8, $image->getHeight());
+
+            $this->assertSame(7, $resized->getWidth());
+            $this->assertSame(5, $resized->getHeight());
+        } finally {
+            $image->destroy();
+            $resized->destroy();
+        }
+    }
+
     public function test_scale_to_fit_returns_new_image_without_changing_original(): void
     {
         $image = new Image(new LocalFileSource($this->imagePath));
@@ -641,6 +661,7 @@ class ImageTest extends TestCase
             'save' => fn() => $image->save(
                 sys_get_temp_dir() . '/destroyed-image-test.jpg'
             ),
+            'resize' => fn() => $image->resize(4, 4),
             'crop' => fn() => $image->crop(4, 4),
             'composite' => fn() => $image->composite($other, 0, 0),
             'mask' => fn() => $image->mask($other),
@@ -674,6 +695,8 @@ class ImageTest extends TestCase
         $image = new Image(new LocalFileSource($this->imagePath));
 
         $operations = [
+            fn() => $image->resize(0, 8),
+            fn() => $image->resize(8, -1),
             fn() => $image->scaleToFit(0, 8),
             fn() => $image->scaleToFit(8, -1),
             fn() => $image->scaleToCover(0, 8),

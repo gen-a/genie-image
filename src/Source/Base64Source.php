@@ -92,8 +92,8 @@ class Base64Source extends AbstractImageSource
         // Create the temporary directory when necessary.
         if (!is_dir($tempDirectory)) {
             if (
-                !@mkdir($tempDirectory, 0700, true) &&
-                !is_dir($tempDirectory)
+                !@mkdir($tempDirectory, 0o700, true)
+                && !is_dir($tempDirectory)
             ) {
                 throw new RuntimeException(
                     'Unable to create temporary directory.'
@@ -104,9 +104,9 @@ class Base64Source extends AbstractImageSource
         $resolvedDirectory = realpath($tempDirectory);
 
         if (
-            $resolvedDirectory === false ||
-            !is_dir($resolvedDirectory) ||
-            !is_writable($resolvedDirectory)
+            $resolvedDirectory === false
+            || !is_dir($resolvedDirectory)
+            || !is_writable($resolvedDirectory)
         ) {
             throw new RuntimeException(
                 'Temporary directory is not accessible or writable.'
@@ -126,8 +126,8 @@ class Base64Source extends AbstractImageSource
 
         // Ensure that the file was created in the requested directory.
         if (
-            $resolvedTempFile === false ||
-            dirname($resolvedTempFile) !== $resolvedDirectory
+            $resolvedTempFile === false
+            || dirname($resolvedTempFile) !== $resolvedDirectory
         ) {
             @unlink($tempFile);
 
@@ -171,8 +171,8 @@ class Base64Source extends AbstractImageSource
         }
 
         if (
-            !is_file($this->tempFile) ||
-            @unlink($this->tempFile)
+            !is_file($this->tempFile)
+            || @unlink($this->tempFile)
         ) {
             $this->tempFile = null;
         }

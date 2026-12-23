@@ -14,13 +14,12 @@ final class ImagickSourceProfileResolver
     /**
      * Path to the built-in sRGB ICC profile.
      */
-    private const BUILT_IN_SRGB_PROFILE_PATH =
-        __DIR__ . '/../../../Resources/ColorProfiles/sRGB.icc';
+    private const BUILT_IN_SRGB_PROFILE_PATH
+        = __DIR__ . '/../../../Resources/ColorProfiles/sRGB.icc';
 
     public function __construct(
         private readonly IccProfileReader $iccProfileReader
-    ) {
-    }
+    ) {}
 
     /**
      * Determines the effective source ICC profile for an image.
@@ -64,7 +63,7 @@ final class ImagickSourceProfileResolver
             // Use the embedded ICC profile.
             $embeddedProfile = $image->getImageProfile('icc');
 
-            if (!is_string($embeddedProfile) || $embeddedProfile === '') {
+            if ($embeddedProfile === '') {
                 throw new RuntimeException(
                     'Unable to retrieve the effective source ICC profile.'
                 );
@@ -160,7 +159,7 @@ final class ImagickSourceProfileResolver
             return false;
         }
 
-        return $image->getImageProperty('png:sRGB') !== false;
+        return $image->getImageProperty('png:sRGB') !== '';
     }
 
     /**
@@ -196,10 +195,15 @@ final class ImagickSourceProfileResolver
             return 'RGB ';
         }
 
+        $labConstant = NativeImagick::class . '::COLORSPACE_LAB';
+
+        if (defined($labConstant) && $colorspace === constant($labConstant)) {
+            return 'Lab ';
+        }
+
         return match ($colorspace) {
             NativeImagick::COLORSPACE_CMYK => 'CMYK',
             NativeImagick::COLORSPACE_GRAY => 'GRAY',
-            NativeImagick::COLORSPACE_LAB => 'Lab ',
             NativeImagick::COLORSPACE_XYZ => 'XYZ ',
 
             default => throw new InvalidArgumentException(

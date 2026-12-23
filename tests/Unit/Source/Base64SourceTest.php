@@ -17,7 +17,7 @@ class Base64SourceTest extends TestCase
         $this->tempDirectory = sys_get_temp_dir()
             . '/genie-image-tests-' . bin2hex(random_bytes(8));
 
-        mkdir($this->tempDirectory, 0700, true);
+        mkdir($this->tempDirectory, 0o700, true);
     }
 
     protected function tearDown(): void

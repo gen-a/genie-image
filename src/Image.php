@@ -37,8 +37,8 @@ class Image
         ImageSourceInterface|ImageDriverInterface $input,
         ?ColorManagementConfig $colorManagementConfig = null
     ) {
-        $this->colorManagementConfig =
-            $colorManagementConfig ?? new ColorManagementConfig();
+        $this->colorManagementConfig
+            = $colorManagementConfig ?? new ColorManagementConfig();
 
         if ($input instanceof ImageSourceInterface) {
             $this->source = $input;
@@ -94,6 +94,19 @@ class Image
         return $width / $height;
     }
     /**
+     * Resizes the image to the exact specified dimensions.
+     *
+     * The aspect ratio is not preserved. Returns a new independent image.
+     */
+    public function resize(int $width, int $height): self
+    {
+        return $this->transform(
+            static fn(ImageDriverInterface $driver)
+            => $driver->resize($width, $height)
+        );
+    }
+
+    /**
      * Scales the image proportionally to fit within the specified dimensions.
      *
      * Returns a new independent image without cropping.
@@ -101,8 +114,8 @@ class Image
     public function scaleToFit(int $width, int $height): self
     {
         return $this->transform(
-            static fn(ImageDriverInterface $driver) =>
-            $driver->scaleToFit($width, $height)
+            static fn(ImageDriverInterface $driver)
+            => $driver->scaleToFit($width, $height)
         );
     }
 
@@ -114,8 +127,8 @@ class Image
     public function scaleToCover(int $width, int $height): self
     {
         return $this->transform(
-            static fn(ImageDriverInterface $driver) =>
-            $driver->scaleToCover($width, $height)
+            static fn(ImageDriverInterface $driver)
+            => $driver->scaleToCover($width, $height)
         );
     }
 
@@ -131,8 +144,8 @@ class Image
         float $offsetY = 0.5
     ): self {
         return $this->transform(
-            static fn(ImageDriverInterface $driver) =>
-            $driver->cover($width, $height, $offsetX, $offsetY)
+            static fn(ImageDriverInterface $driver)
+            => $driver->cover($width, $height, $offsetX, $offsetY)
         );
     }
 
@@ -148,8 +161,8 @@ class Image
         int $y = 0
     ): self {
         return $this->transform(
-            static fn(ImageDriverInterface $driver) =>
-            $driver->crop($width, $height, $x, $y)
+            static fn(ImageDriverInterface $driver)
+            => $driver->crop($width, $height, $x, $y)
         );
     }
 
@@ -168,8 +181,8 @@ class Image
         CompositeOperator $operator = CompositeOperator::Over
     ): self {
         return $this->transform(
-            static fn(ImageDriverInterface $driver) =>
-            $driver->composite(
+            static fn(ImageDriverInterface $driver)
+            => $driver->composite(
                 $source->getDriver(),
                 $x,
                 $y,
@@ -190,8 +203,8 @@ class Image
         MaskMode $mode = MaskMode::Alpha
     ): self {
         return $this->transform(
-            static fn(ImageDriverInterface $driver) =>
-            $driver->mask(
+            static fn(ImageDriverInterface $driver)
+            => $driver->mask(
                 $mask->getDriver(),
                 $mode
             )
@@ -209,8 +222,8 @@ class Image
         $options ??= new ColorConversionOptions();
 
         return $this->transform(
-            fn (ImageDriverInterface $driver) =>
-            $driver->convertToProfile(
+            fn(ImageDriverInterface $driver)
+            => $driver->convertToProfile(
                 $targetProfile,
                 $this->colorManagementConfig->sRgbProfileOverride,
                 $this->colorManagementConfig->defaultUntaggedRgbSourceProfile,

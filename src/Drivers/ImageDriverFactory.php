@@ -19,7 +19,5 @@ final class ImageDriverFactory
         return new ImagickDriver();
     }
 
-    private function __construct()
-    {
-    }
+    private function __construct() {}
 }

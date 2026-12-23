@@ -7,6 +7,4 @@ namespace Genie\Image\Source;
 /**
  * Represents an image source from an existing local file.
  */
-class LocalFileSource extends AbstractImageSource
-{
-}
+class LocalFileSource extends AbstractImageSource {}
